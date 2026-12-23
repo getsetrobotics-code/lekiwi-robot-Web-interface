@@ -1,0 +1,31 @@
+{
+ "grasp": {
+  "shoulder_pan": -12.0,
+  "shoulder_lift": 85.0,
+  "elbow_flex": -68.0,
+  "wrist_flex": 74.5,
+  "wrist_roll": -4.0,
+  "gripper": 49.5
+ },
+ "above": {
+  "shoulder_pan": -12.0,
+  "shoulder_lift": 46.0,
+  "elbow_flex": -66.0,
+  "wrist_flex": 74.5,
+  "wrist_roll": -4.0,
+  "gripper": 49.5
+ },
+ "ready": {
+  "shoulder_pan": -1.5,
+  "shoulder_lift": -99.0,
+  "elbow_flex": 99.5,
+  "wrist_flex": 54.5,
+  "wrist_roll": -4.0,
+  "gripper": 3.0
+ },
+ "cube": [
+  0.4012,
+  0.0416
+ ],
+ "colour": "orange"
+}

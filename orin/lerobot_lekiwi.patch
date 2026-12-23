@@ -1,0 +1,272 @@
+diff --git a/docs/source/lekiwi.mdx b/docs/source/lekiwi.mdx
+index 875394d7..762fd0c8 100644
+--- a/docs/source/lekiwi.mdx
++++ b/docs/source/lekiwi.mdx
+@@ -260,6 +260,15 @@ You should see on your laptop something like this: `[INFO] Connected to remote r
+ > [!TIP]
+ > If you use a different keyboard, you can change the keys for each command in the [`LeKiwiClientConfig`](https://github.com/huggingface/lerobot/blob/main/src/lerobot/robots/lekiwi/config_lekiwi.py).
+ 
++> [!NOTE]
++> To teleoperate **without a camera**, you can disable the camera stream. On the robot compute (Jetson/Raspberry Pi), run the host with:
++>
++> ```bash
++> python -m lerobot.robots.lekiwi.lekiwi_host --robot.id=my_awesome_kiwi --robot.use_cameras=false
++> ```
++>
++> And on your laptop, set `use_cameras=False` in the `LeKiwiClientConfig` of `examples/lekiwi/teleoperate.py` (already done in the current version of the script). This skips connecting to and streaming camera observations, which is useful when no camera is connected to the robot or when you want to teleoperate before/without vision.
++
+ ### Wired version
+ 
+ If you have the **wired** LeKiwi version, please run all commands on your laptop.
+diff --git a/examples/lekiwi/evaluate.py b/examples/lekiwi/evaluate.py
+index 2f7f9f95..d0eea2f1 100644
+--- a/examples/lekiwi/evaluate.py
++++ b/examples/lekiwi/evaluate.py
+@@ -36,7 +36,10 @@ HF_DATASET_ID = "<hf_username>/<eval_dataset_repo_id>"
+ 
+ def main():
+     # Create the robot configuration & robot
+-    robot_config = LeKiwiClientConfig(remote_ip="172.18.134.136", id="lekiwi")
++    robot_config = LeKiwiClientConfig(
++        remote_ip="ROBOT_IP",  # IP of the Jetson Orin Nano running the LeKiwi host
++        id="my_awesome_kiwi",  # must match the --robot.id of the host
++    )
+ 
+     robot = LeKiwiClient(robot_config)
+ 
+diff --git a/examples/lekiwi/record.py b/examples/lekiwi/record.py
+index 67d826cc..ac4a36d5 100644
+--- a/examples/lekiwi/record.py
++++ b/examples/lekiwi/record.py
+@@ -37,8 +37,14 @@ HF_REPO_ID = "<hf_username>/<dataset_repo_id>"
+ 
+ def main():
+     # Create the robot and teleoperator configurations
+-    robot_config = LeKiwiClientConfig(remote_ip="172.18.134.136", id="lekiwi")
+-    leader_arm_config = SO100LeaderConfig(port="/dev/tty.usbmodem585A0077581", id="my_awesome_leader_arm")
++    robot_config = LeKiwiClientConfig(
++        remote_ip="ROBOT_IP",  # IP of the Jetson Orin Nano running the LeKiwi host
++        id="my_awesome_kiwi",  # must match the --robot.id of the host
++    )
++    leader_arm_config = SO100LeaderConfig(
++        port="/dev/ttyACM1",  # <-- set to the USB port of the leader arm on your laptop
++        id="my_awesome_leader_arm",
++    )
+     keyboard_config = KeyboardTeleopConfig()
+ 
+     # Initialize the robot and teleoperator
+diff --git a/examples/lekiwi/replay.py b/examples/lekiwi/replay.py
+index 872dacf2..591d70cc 100644
+--- a/examples/lekiwi/replay.py
++++ b/examples/lekiwi/replay.py
+@@ -28,7 +28,10 @@ EPISODE_IDX = 0
+ 
+ def main():
+     # Initialize the robot config
+-    robot_config = LeKiwiClientConfig(remote_ip="172.18.134.136", id="lekiwi")
++    robot_config = LeKiwiClientConfig(
++        remote_ip="ROBOT_IP",  # IP of the Jetson Orin Nano running the LeKiwi host
++        id="my_awesome_kiwi",  # must match the --robot.id of the host
++    )
+ 
+     # Initialize the robot
+     robot = LeKiwiClient(robot_config)
+diff --git a/examples/lekiwi/teleoperate.py b/examples/lekiwi/teleoperate.py
+index c4d20ebb..12e89266 100644
+--- a/examples/lekiwi/teleoperate.py
++++ b/examples/lekiwi/teleoperate.py
+@@ -27,8 +27,18 @@ FPS = 30
+ 
+ def main():
+     # Create the robot and teleoperator configurations
+-    robot_config = LeKiwiClientConfig(remote_ip="172.18.134.136", id="my_lekiwi")
+-    teleop_arm_config = SO100LeaderConfig(port="/dev/tty.usbmodem585A0077581", id="my_awesome_leader_arm")
++    # Jetson Orin Nano (robot compute, reached over SSH) running the LeKiwi host:
++    #   ssh orin@<jetson_ip>
++    #   cd ~/lerobot && python -m lerobot.robots.lekiwi.lekiwi_host --robot.id=my_awesome_kiwi --robot.use_cameras=false
++    robot_config = LeKiwiClientConfig(
++        remote_ip="ROBOT_IP",  # IP of the Jetson Orin Nano running the LeKiwi host
++        id="my_awesome_kiwi",  # must match the --robot.id of the host
++        use_cameras=False,  # teleoperating without camera for now, set to True to stream camera obs
++    )
++    teleop_arm_config = SO100LeaderConfig(
++        port="/dev/ttyACM1",  # <-- set to the USB port of the leader arm on your laptop
++        id="my_awesome_leader_arm",
++    )
+     keyboard_config = KeyboardTeleopConfig(id="my_laptop_keyboard")
+ 
+     # Initialize the robot and teleoperator
+@@ -37,7 +47,7 @@ def main():
+     keyboard = KeyboardTeleop(keyboard_config)
+ 
+     # Connect to the robot and teleoperator
+-    # To connect you already should have this script running on LeKiwi: `python -m lerobot.robots.lekiwi.lekiwi_host --robot.id=my_awesome_kiwi`
++    # To connect you already should have this script running on LeKiwi: `python -m lerobot.robots.lekiwi.lekiwi_host --robot.id=my_awesome_kiwi --robot.use_cameras=false`
+     robot.connect()
+     leader_arm.connect()
+     keyboard.connect()
+diff --git a/src/lerobot/robots/lekiwi/config_lekiwi.py b/src/lerobot/robots/lekiwi/config_lekiwi.py
+index acaf5f0e..5f1125ec 100644
+--- a/src/lerobot/robots/lekiwi/config_lekiwi.py
++++ b/src/lerobot/robots/lekiwi/config_lekiwi.py
+@@ -45,6 +45,15 @@ class LeKiwiConfig(RobotConfig):
+ 
+     cameras: dict[str, CameraConfig] = field(default_factory=lekiwi_cameras_config)
+ 
++    # Whether to connect to and stream camera observations.
++    # Set to `False` to run teleoperation (or any other task) without cameras,
++    # e.g. when no camera is connected to the robot or when vision is not needed yet.
++    use_cameras: bool = True
++
++    # Reverse forward/backward, in both commands and measured speed
++    # (same effect as exchanging the left and right wheel motors).
++    invert_forward: bool = False
++
+     # Set to `True` for backward compatibility with previous policies/dataset
+     use_degrees: bool = False
+ 
+@@ -55,8 +64,8 @@ class LeKiwiHostConfig:
+     port_zmq_cmd: int = 5555
+     port_zmq_observations: int = 5556
+ 
+-    # Duration of the application
+-    connection_time_s: int = 30
++    # Duration of the application in seconds. If None, the host runs indefinitely (e.g. for teleoperation).
++    connection_time_s: int | None = None
+ 
+     # Watchdog: stop the robot if no command is received for over 0.5 seconds.
+     watchdog_timeout_ms: int = 500
+@@ -92,5 +101,9 @@ class LeKiwiClientConfig(RobotConfig):
+ 
+     cameras: dict[str, CameraConfig] = field(default_factory=lekiwi_cameras_config)
+ 
++    # Whether to expect camera observations in the robot state.
++    # Set to `False` to run teleoperation without cameras (e.g. no camera connected).
++    use_cameras: bool = True
++
+     polling_timeout_ms: int = 15
+     connect_timeout_s: int = 5
+diff --git a/src/lerobot/robots/lekiwi/lekiwi.py b/src/lerobot/robots/lekiwi/lekiwi.py
+index 86fe017d..4475efe5 100644
+--- a/src/lerobot/robots/lekiwi/lekiwi.py
++++ b/src/lerobot/robots/lekiwi/lekiwi.py
+@@ -71,7 +71,8 @@ class LeKiwi(Robot):
+         )
+         self.arm_motors = [motor for motor in self.bus.motors if motor.startswith("arm")]
+         self.base_motors = [motor for motor in self.bus.motors if motor.startswith("base")]
+-        self.cameras = make_cameras_from_configs(config.cameras)
++        # Only create and connect to the cameras if they are enabled (e.g. teleoperation without camera).
++        self.cameras = make_cameras_from_configs(config.cameras) if config.use_cameras else {}
+ 
+     @property
+     def _state_ft(self) -> dict[str, type]:
+@@ -184,20 +185,26 @@ class LeKiwi(Robot):
+         # Set-up arm actuators (position mode)
+         # We assume that at connection time, arm is in a rest position,
+         # and torque can be safely disabled to run calibration.
+-        self.bus.disable_torque()
+-        self.bus.configure_motors()
++        self.bus.disable_torque(num_retry=5)
++        for attempt in range(5):  # one lost reply must not abort the start
++            try:
++                self.bus.configure_motors()
++                break
++            except ConnectionError:
++                if attempt == 4:
++                    raise
+         for name in self.arm_motors:
+-            self.bus.write("Operating_Mode", name, OperatingMode.POSITION.value)
++            self.bus.write("Operating_Mode", name, OperatingMode.POSITION.value, num_retry=5)
+             # Set P_Coefficient to lower value to avoid shakiness (Default is 32)
+-            self.bus.write("P_Coefficient", name, 16)
++            self.bus.write("P_Coefficient", name, 16, num_retry=5)
+             # Set I_Coefficient and D_Coefficient to default value 0 and 32
+-            self.bus.write("I_Coefficient", name, 0)
+-            self.bus.write("D_Coefficient", name, 32)
++            self.bus.write("I_Coefficient", name, 0, num_retry=5)
++            self.bus.write("D_Coefficient", name, 32, num_retry=5)
+ 
+         for name in self.base_motors:
+-            self.bus.write("Operating_Mode", name, OperatingMode.VELOCITY.value)
++            self.bus.write("Operating_Mode", name, OperatingMode.VELOCITY.value, num_retry=5)
+ 
+-        self.bus.enable_torque()
++        self.bus.enable_torque(num_retry=5)
+ 
+     def setup_motors(self) -> None:
+         for motor in chain(reversed(self.arm_motors), reversed(self.base_motors)):
+@@ -344,8 +351,8 @@ class LeKiwi(Robot):
+ 
+         # Read actuators position for arm and vel for base
+         start = time.perf_counter()
+-        arm_pos = self.bus.sync_read("Present_Position", self.arm_motors)
+-        base_wheel_vel = self.bus.sync_read("Present_Velocity", self.base_motors)
++        arm_pos = self.bus.sync_read("Present_Position", self.arm_motors, num_retry=5)
++        base_wheel_vel = self.bus.sync_read("Present_Velocity", self.base_motors, num_retry=5)
+ 
+         base_vel = self._wheel_raw_to_body(
+             base_wheel_vel["base_left_wheel"],
+@@ -353,6 +360,9 @@ class LeKiwi(Robot):
+             base_wheel_vel["base_right_wheel"],
+         )
+ 
++        if self.config.invert_forward:
++            base_vel["x.vel"] = -base_vel["x.vel"]
++
+         arm_state = {f"{k}.pos": v for k, v in arm_pos.items()}
+ 
+         obs_dict = {**arm_state, **base_vel}
+@@ -389,13 +399,15 @@ class LeKiwi(Robot):
+         base_goal_vel = {k: v for k, v in action.items() if k.endswith(".vel")}
+ 
+         base_wheel_goal_vel = self._body_to_wheel_raw(
+-            base_goal_vel["x.vel"], base_goal_vel["y.vel"], base_goal_vel["theta.vel"]
++            -base_goal_vel["x.vel"] if self.config.invert_forward else base_goal_vel["x.vel"],
++            base_goal_vel["y.vel"],
++            base_goal_vel["theta.vel"],
+         )
+ 
+         # Cap goal position when too far away from present position.
+         # /!\ Slower fps expected due to reading from the follower.
+         if self.config.max_relative_target is not None:
+-            present_pos = self.bus.sync_read("Present_Position", self.arm_motors)
++            present_pos = self.bus.sync_read("Present_Position", self.arm_motors, num_retry=5)
+             goal_present_pos = {key: (g_pos, present_pos[key]) for key, g_pos in arm_goal_pos.items()}
+             arm_safe_goal_pos = ensure_safe_goal_position(goal_present_pos, self.config.max_relative_target)
+             arm_goal_pos = arm_safe_goal_pos
+diff --git a/src/lerobot/robots/lekiwi/lekiwi_client.py b/src/lerobot/robots/lekiwi/lekiwi_client.py
+index 19744e24..fff04b36 100644
+--- a/src/lerobot/robots/lekiwi/lekiwi_client.py
++++ b/src/lerobot/robots/lekiwi/lekiwi_client.py
+@@ -94,6 +94,8 @@ class LeKiwiClient(Robot):
+ 
+     @cached_property
+     def _cameras_ft(self) -> dict[str, tuple[int, int, int]]:
++        if not self.config.use_cameras:
++            return {}
+         return {name: (cfg.height, cfg.width, 3) for name, cfg in self.config.cameras.items()}
+ 
+     @cached_property
+diff --git a/src/lerobot/robots/lekiwi/lekiwi_host.py b/src/lerobot/robots/lekiwi/lekiwi_host.py
+index ae7ac58c..aa7bb189 100644
+--- a/src/lerobot/robots/lekiwi/lekiwi_host.py
++++ b/src/lerobot/robots/lekiwi/lekiwi_host.py
+@@ -75,7 +75,8 @@ def main(cfg: LeKiwiServerConfig):
+         # Business logic
+         start = time.perf_counter()
+         duration = 0
+-        while duration < host.connection_time_s:
++        # Run indefinitely if no connection time is set (e.g. during teleoperation).
++        while host.connection_time_s is None or duration < host.connection_time_s:
+             loop_start_time = time.time()
+             try:
+                 msg = host.zmq_cmd_socket.recv_string(zmq.NOBLOCK)
+@@ -87,7 +88,7 @@ def main(cfg: LeKiwiServerConfig):
+                 if not watchdog_active:
+                     logging.warning("No command available")
+             except Exception as e:
+-                logging.error("Message fetching failed: %s", e)
++                logging.exception("Message fetching failed")
+ 
+             now = time.time()
+             if (now - last_cmd_time > host.watchdog_timeout_ms / 1000) and not watchdog_active:

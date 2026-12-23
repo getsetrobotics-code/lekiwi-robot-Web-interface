@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeKiwi control</title>
+<style>
+:root{--bg:#14181a;--panel:#1d2326;--line:#323b3f;--text:#e8eceb;--dim:#9aa7a8;--go:#78e678;--warn:#ffb03a;--stop:#e5383b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+button{background:#2a3236;border:1px solid var(--line);border-radius:6px;padding:8px 14px;cursor:pointer;touch-action:none}
+button:hover{background:#354045}
+button:focus-visible,input:focus-visible{outline:2px solid var(--warn);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+header{position:sticky;top:0;z-index:2;display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{font-size:17px;margin:0}
+h2{font-size:14px;margin:0;font-weight:600}
+#link{color:var(--dim)}#link.ok{color:var(--go)}
+#note{flex:1;min-width:120px;color:var(--warn)}
+#enable.on{background:#24462a;border-color:var(--go)}
+#stop{background:var(--stop);border-color:var(--stop);color:#fff;font-weight:700;padding:8px 28px}
+main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:12px;padding:12px;max-width:1700px;margin:auto}
+section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.dim{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+.view{position:relative;background:#000;border-radius:4px;overflow:hidden}
+.view img{display:block;width:100%;height:100%;object-fit:contain}
+.view span{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);background:#000}
+#front{aspect-ratio:4/3;max-height:62vh;width:100%}
+#wrist{aspect-ratio:3/4;max-height:44vh;margin:auto}
+button[data-m].on{background:var(--go);color:#000}
+#autotext{margin:8px 0 0;min-height:1.4em}
+details{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}summary{cursor:pointer}
+details ol{margin:8px 0;padding-left:20px}details li{margin:6px 0}details input[type=number]{width:70px;background:#2a3236;border:1px solid var(--line);border-radius:6px;padding:5px}
+select{font:inherit;color:inherit;background:#2a3236;border:1px solid var(--line);border-radius:6px;padding:7px}
+#map{cursor:crosshair;display:block;width:100%;height:44vh;background:#101415;border-radius:4px}
+#cloud{cursor:grab;display:block;width:100%;height:44vh;background:#101415;border-radius:4px;touch-action:none}#cloud[hidden]{display:none}#map[hidden]{display:none}
+button[data-view].on{border-color:var(--go)}
+.pair{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center}
+.pad{display:grid;grid-template-columns:repeat(3,58px);gap:6px}
+.pad button{height:52px;padding:0;user-select:none}
+.pad button.on{background:var(--go);color:#000}
+label.row{display:grid;grid-template-columns:96px 1fr 44px;gap:10px;align-items:center;margin:7px 0}
+.row output{text-align:right;font-variant-numeric:tabular-nums}
+.track{position:relative}.track input{width:100%;margin:0;accent-color:var(--go)}
+.track i{position:absolute;top:-3px;width:2px;height:24px;background:var(--warn);pointer-events:none}
+.keys{color:var(--dim);font-size:13px;margin:8px 0 0}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media(max-width:900px){main{grid-template-columns:1fr}.pair{grid-template-columns:1fr}}
+#board{position:fixed;inset:0;z-index:9;background:#fff;color:#000;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#board[hidden]{display:none}#board p{margin:10px 0 4px;font-size:22px}#board button{background:#eee;border-color:#999;color:#000}
+</style>
+</head>
+<body>
+<header>
+  <h1>LeKiwi</h1><span id="link">Connecting…</span><span id="note" role="status"></span>
+  <button id="enable">Enable control</button><button id="stop">STOP</button>
+</header>
+<main>
+  <section>
+    <div class="head"><h2>Base camera</h2>
+      <div class="tools"><label><input type="checkbox" id="yolo" checked> YOLO</label>
+        <label>Min. confidence <input type="range" id="conf" min="0.1" max="0.9" step="0.05" value="0.4"></label></div>
+      <span class="dim" id="frontinfo"></span></div>
+    <div class="view" id="front"><img alt="Base camera live view"><span>No picture</span></div>
+    <p class="dim" id="found" style="margin:8px 0 0"></p>
+  </section>
+  <section>
+    <div class="head"><h2>Map</h2><span class="dim" id="slam"></span></div>
+    <div class="tools" style="margin-bottom:8px"><button data-view="map" class="on">Top view</button><button data-view="cloud">3D view</button><span class="dim" id="cloudinfo"></span></div>
+    <canvas id="map"></canvas>
+    <canvas id="cloud" hidden></canvas>
+    <p class="dim" id="cloudhelp" hidden style="margin:6px 0 0">Drag to turn, right-drag to move, scroll to zoom, double-click to reset.</p>
+    <div class="tools" id="auto" style="margin-top:8px">
+      <button data-m="explore">Explore room</button><button data-m="follow">Follow person</button><button data-m="pick">Pick up cube</button><button data-m="sample" title="3 rounds: pick up the cube, drive 10 cm, put it down, back off. Saved as a LeRobot dataset">Collect sample</button>
+      <select id="colour" aria-label="Cube colour"><option>red</option><option>orange</option><option>yellow</option><option>green</option><option>blue</option></select>
+      <button data-m="ros">ROS 2 control</button>
+      <button id="autostop">Stop driving itself</button></div>
+    <div class="tools" style="margin-top:8px"><label>Route planner <select id="route"><option value="astar">A*</option><option value="dijkstra">Dijkstra</option><option value="theta">Theta* (straight lines)</option><option value="rrt">RRT* (random tree)</option></select></label>
+      <label>Driving <select id="navdrive"><option value="path">Follow the route</option><option value="dwa">DWA (steer around obstacles)</option></select></label></div>
+    <p id="autotext" role="status"></p><p class="dim" id="routeinfo" style="margin:4px 0 0"></p>
+    <div class="tools" style="margin-top:8px"><label><input type="checkbox" id="slamon" checked> VSLAM</label>
+      <button id="reset">Reset map</button><button id="save">Save map</button></div>
+    <p class="dim" id="slaminfo" style="margin:8px 0 0"></p>
+    <details id="calbox"><summary>Calibrate the camera <span class="dim" id="checked"></span></summary>
+      <ol>
+        <li>Put the cube on the floor, about 50 cm straight in front of the base camera. Choose its colour above.</li>
+        <li>Leave 40 cm free all round the robot and 60 cm behind it. Make sure no cable can catch: the robot turns once around itself.</li>
+        <li>Turn on the light and step out of the way: people in the picture disturb it. Then: <button data-m="calibrate" id="autocal">Calibrate automatically</button></li>
+      </ol>
+      <p class="dim" style="margin:8px 0 0">The robot folds its arm, makes a few short moves, then turns until the camera sees the first view again. That takes about two minutes, then it calculates for about a minute. It does not look for obstacles meanwhile. Space stops it.</p>
+      <details id="lensbox"><summary>By hand, if that fails <span class="dim" id="lensstate"></span></summary>
+      <p style="margin:8px 0"><b>Lens.</b> The screen shows a chessboard. Turn the brightness up, hold the laptop 20 to 60 cm in front of the base camera with the whole board in its view, and hold still until it beeps. Then move: closer, further, into each corner, and tilted about 30° each way. After 15 or more pictures it plays three beeps and saves.</p>
+      <button id="lensgo">Show the board and start</button>
+      <p style="margin:12px 0 0"><b>Distances.</b></p>
+      <ol>
+        <li>Move the arm and cables out of the base camera's view, and switch control off.</li>
+        <li>Stand a box on the floor, straight ahead, about 50 cm from the camera, with clear floor in between.</li>
+        <li>Measure with a tape: camera lens above the floor <input id="dh" type="number" min="3" max="60" step="0.5" aria-label="Lens height in cm"> cm, lens to the box <input id="dd" type="number" min="25" max="150" step="1" aria-label="Distance to the box in cm"> cm. <button id="dsave">Save</button></li>
+        <li>Move the box to another distance. "Clear ahead" should follow it, counting from the robot's centre.</li>
+      </ol></details></details>
+    <details><summary>Teach the cube picker <span class="dim" id="taught"></span></summary>
+      <ol>
+        <li>Put a cube on the floor in front of the robot, where the arm reaches it <b>and</b> the base camera sees it. Do not move the robot until step 5.</li>
+        <li>Move the open gripper around the cube. <button data-t="grasp">Save grasp pose</button></li>
+        <li>Raise the arm straight up, clear of the cube. <button data-t="above">Save above pose</button></li>
+        <li>Fold the arm out of the camera's view. <button data-t="ready">Save ready pose</button></li>
+        <li>With the cube still in place and marked "cube" in the picture: <button data-t="cube">Save cube position</button></li>
+      </ol></details>
+  </section>
+  <section>
+    <div class="head"><h2>Drive and arm</h2><span class="dim" id="vel"></span></div>
+    <div class="pair">
+      <div>
+        <div class="pad" id="pad">
+          <button data-k="z" aria-label="Rotate left">↺ Z</button><button data-k="w" aria-label="Forward">↑ W</button><button data-k="x" aria-label="Rotate right">↻ X</button>
+          <button data-k="a" aria-label="Left">← A</button><button data-k="s" aria-label="Backward">↓ S</button><button data-k="d" aria-label="Right">→ D</button>
+        </div>
+        <label style="display:block;margin-top:12px">Speed <output id="spd"></output><br>
+          <input type="range" id="speed" min="0.05" max="0.3" step="0.05" value="0.1" style="width:186px;accent-color:var(--go)"></label>
+      </div>
+      <div id="arm"></div>
+    </div>
+    <p class="keys">Hold the buttons or keys to move. Space stops. Moving anything here also takes over from the autopilot. The orange mark is where each joint really is.</p>
+  </section>
+  <section>
+    <div class="head"><h2>Wrist camera</h2><span class="dim" id="wristinfo"></span></div>
+    <div class="view" id="wrist"><img alt="Wrist camera live view"><span>No picture</span></div>
+  </section>
+</main>
+<div id="board" hidden><canvas></canvas><p id="boardtext" role="status"></p><button id="boardend">Cancel</button></div>
+<script>
+const $=id=>document.getElementById(id)
+const JOINTS=[["shoulder_pan","Shoulder pan","j","l"],["shoulder_lift","Shoulder lift","k","i"],["elbow_flex","Elbow","u","o"],
+  ["wrist_flex","Wrist flex","n","m"],["wrist_roll","Wrist roll","t","g"],["gripper","Gripper","c","v"]]
+const DRIVE={w:[1,0,0],s:[-1,0,0],a:[0,1,0],d:[0,-1,0],z:[0,0,1],x:[0,0,-1]}
+const ARMKEY={};JOINTS.forEach(([j,,a,b])=>{ARMKEY[a]=[j,-1];ARMKEY[b]=[j,1]})
+const keys=new Set(),target={},bars={}
+let view={W:1,H:1,s:1,cx:0,cy:0},gridImg=null;
+let ws,st={},map={points:[],path:[]},mine=false,noteTimer
+
+for(const [j,name,a,b] of JOINTS){
+  const l=document.createElement("label");l.className="row"
+  l.innerHTML=`<span>${name}<br><span class="dim">${a.toUpperCase()} / ${b.toUpperCase()}</span></span><span class="track"><input type="range" min="${j==="gripper"?0:-100}" max="100" step="0.5" disabled><i></i></span><output></output>`
+  $("arm").append(l)
+  bars[j]={input:l.querySelector("input"),mark:l.querySelector("i"),out:l.querySelector("output")}
+  bars[j].input.oninput=e=>{target[j]=+e.target.value;send({type:"arm",joint:j,value:target[j]})}
+}
+function send(m){if(ws&&ws.readyState===1)ws.send(JSON.stringify(m))}
+function note(t){$("note").textContent=t;clearTimeout(noteTimer);noteTimer=setTimeout(()=>$("note").textContent="",6000)}
+function connect(){
+  ws=new WebSocket(`ws://${location.host}/ws`)
+  ws.onmessage=e=>{const m=JSON.parse(e.data)
+    if(m.type==="state")show(m);else if(m.type==="map"){map=m;if(m.grid){const i=new Image();i.onload=()=>{gridImg={i,...m.grid};draw()};i.src="data:image/png;base64,"+m.grid.png}else gridImg=null;draw()}else if(m.type==="note")note(m.text)}
+  ws.onclose=()=>{mine=false;keys.clear();show({connected:false,offline:true});setTimeout(connect,1000)}
+}
+function show(s){
+  st=s;const was=mine;mine=!!s.mine
+  $("link").className=s.connected?"ok":""
+  $("link").textContent=s.offline?"Control server is not running":s.connected?`Robot connected, ${s.hz.toFixed(0)} Hz`:"Waiting for the robot"
+  $("enable").textContent=mine?"Control on":"Enable control";$("enable").classList.toggle("on",mine)
+  $("enable").disabled=!s.connected
+  document.querySelectorAll("#pad button").forEach(b=>{b.disabled=!mine;b.classList.toggle("on",keys.has(b.dataset.k))})
+  for(const [j] of JOINTS){const b=bars[j],v=(s.arm||{})[j];b.input.disabled=!mine
+    if(mine&&!was)target[j]=s.target[j]
+    if(v!=null){const lo=+b.input.min;b.mark.style.left=`calc(8px + (100% - 16px) * ${Math.max(0,Math.min(1,(v-lo)/(100-lo)))})`
+      if(!mine){b.input.value=v;target[j]=v}else if(document.activeElement!==b.input||keys.size)b.input.value=target[j]
+      b.out.textContent=v.toFixed(0)}}
+  if(was&&!mine&&!s.offline)note("Control is off.")
+  if(s.offline)return
+  for(const c of ["front","wrist"]){const live=s.connected&&s.cameras.includes(c)
+    $(c+"info").textContent=live&&s.sharp[c]!=null?`Sharpness ${s.sharp[c]}`:""}
+  $("vel").textContent=`${s.vel[0].toFixed(2)}, ${s.vel[1].toFixed(2)} m/s, ${s.vel[2].toFixed(0)}°/s`
+  const y=s.yolo;$("yolo").checked=y.on
+  $("found").textContent=y.error?`YOLO error: ${y.error}`:!y.on?"YOLO is off":!y.device?"YOLO is loading…":
+    ["front","wrist"].map(c=>`${c==="front"?"Base":"Wrist"}: ${(y.found[c]||[]).map(d=>d.label).join(", ")||"nothing"}`).join("  |  ")+`  |  ${y.ms} ms on ${y.device.startsWith("cuda")?"GPU":"CPU"}`
+  const a=s.auto,on=!!a.mode
+  document.querySelectorAll("[data-m]").forEach(b=>{b.disabled=!mine;b.classList.toggle("on",a.mode===b.dataset.m)})
+  document.querySelectorAll("[data-t]").forEach(b=>{const t=b.dataset.t;b.disabled=on||!s.connected;b.style.borderColor=a.taught.includes(t)?"var(--go)":""})
+  $("autostop").disabled=!on
+  const L=s.lens;$("lensstate").textContent=s.slam.calibrated?"(lens measured)":"(lens not measured yet)";$("lensgo").disabled=s.armed||!s.connected
+  if(!$("board").hidden){$("boardtext").textContent=L.text
+    if(L.shots>shots)beep(1);shots=L.shots
+    if(L.done&&boardOn){boardOn=false;beep(3);$("boardend").textContent="Close"}}
+  if(document.activeElement!==$("colour"))$("colour").value=a.colour
+  for(const [id,v] of [["route",a.route],["navdrive",a.drive]]){const e=$(id);if(document.activeElement!==e)e.value=v;e.disabled=s.armed&&!mine}
+  $("routeinfo").textContent=a.route_info||""
+  $("checked").textContent=s.slam.checked?(s.slam.depth_ok?"(done)":"(done, obstacle distances not reliable)"):"(needed for the cube picker and self-driving)";$("dsave").disabled=s.armed||!s.connected
+  $("taught").textContent=`(${a.taught.length} of 4 saved)`
+  $("autotext").textContent=(a.error?`Obstacle detection error: ${a.error}. `:"")+(on?a.text+".":mine?(a.text?a.text+". ":"")+"Click the map to send the robot there.":a.text||"")
+    +(!a.floor&&s.connected?" The base camera cannot see the floor, so distances are unknown.":"")+((a.cubes||[]).length?` Cubes seen: ${a.cubes.join(", ")}.`:"")+(a.ahead!=null?`${on||mine?" ":""}Clear ahead: ${a.ahead.toFixed(1)}${a.ahead>=3?"+":""} m`:"")
+  const mis=s.slam.mismatch
+  if(mis>40)$("autotext").textContent=`Wheels and camera disagree by ${mis.toFixed(0)}° about the driving direction. The map will be wrong until this is fixed.`
+  $("autotext").style.color=a.error||mis>40?"var(--warn)":""
+  const m=s.slam;$("slamon").checked=m.on
+  const C=s.cloud||{};if(C.id!==cloud.id&&!cloud.busy)loadCloud(C)
+  $("cloudinfo").textContent=C.error?`3D map: ${C.error}`:`3D map: ${C.text||""}`;$("cloudinfo").style.color=C.error?"var(--warn)":""
+  $("slam").textContent=m.error?`VSLAM error: ${m.error}`:m.status||"waiting"
+  $("slam").style.color=m.status==="tracking"?"var(--go)":"var(--warn)"
+  $("slaminfo").textContent=m.pose?`x ${m.pose[0].toFixed(2)} m, y ${m.pose[1].toFixed(2)} m, ${(m.pose[2]*57.2958).toFixed(0)}°  |  ${m.tracked} landmarks of ${m.features} features  |  ${m.travelled} m driven, ${m.loops} loops closed  |  camera tilt ${m.pitch}°${m.calibrated?"":"  |  camera not calibrated"}`:""
+  draw()
+}
+$("enable").onclick=()=>{if(!mine)send({type:"enable"});else stop();$("enable").blur()}
+function stop(){keys.clear();send({type:"stop"})}
+$("stop").onclick=stop
+$("yolo").onchange=e=>send({type:"yolo",on:e.target.checked})
+$("conf").onchange=e=>{send({type:"yolo",conf:+e.target.value});e.target.blur()}
+$("slamon").onchange=e=>send({type:"slam",on:e.target.checked})
+$("reset").onclick=()=>send({type:"slam_reset"})
+$("save").onclick=()=>send({type:"slam_save"})
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{keys.clear();send({type:"auto",mode:b.dataset.m});b.blur()})
+$("autostop").onclick=()=>send({type:"auto",mode:null})
+document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{send({type:"teach",what:b.dataset.t});b.blur()})
+$("dsave").onclick=()=>send({type:"distance",height:+$("dh").value/100,distance:+$("dd").value/100})
+$("route").onchange=e=>{send({type:"nav",route:e.target.value});e.target.blur()}
+$("navdrive").onchange=e=>{send({type:"nav",drive:e.target.value});e.target.blur()}
+$("colour").onchange=e=>{send({type:"colour",value:e.target.value});e.target.blur()}
+$("map").onclick=e=>{if(!mine){note("Click Enable control first.");return}
+  const x=(view.H/2-e.offsetY)/view.s+view.cx,y=(view.W/2-e.offsetX)/view.s+view.cy;send({type:"auto",mode:"goto",x,y})}
+// ----- dense map: points from /cloud, drawn with WebGL
+const cloud={id:-1,n:0,busy:false},cam3={a:-2.4,e:.75,d:6,at:[0,0,.3],set:false}
+async function loadCloud(C){
+  cloud.busy=true
+  try{const b=await(await fetch("/cloud",{cache:"no-store"})).arrayBuffer(),n=b.byteLength/9
+    const p=new Int16Array(b.slice(0,6*n)),c=new Uint8Array(b.slice(6*n)),f=new Float32Array(3*n)
+    for(let i=0;i<3*n;i++){f[i]=p[i]/1000;c[i]=255*Math.pow(c[i]/255,.7)}
+    cloud.n=n;cloud.fresh=true;cloud.p=f;cloud.c=c;cloud.b=cloud.top=null
+    if(n){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let i=0;i<n;i++){const x=f[3*i],y=f[3*i+1];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+      cloud.b={x0,x1,y0,y1}
+      const R=.025,w=Math.ceil((y1-y0)/R)+1,h=Math.ceil((x1-x0)/R)+1,i2=document.createElement("canvas");i2.width=w;i2.height=h
+      const g=i2.getContext("2d"),im=g.createImageData(w,h),top=new Float32Array(w*h).fill(-1)
+      for(let i=0;i<n;i++){const k=Math.floor((x1-f[3*i])/R)*w+Math.floor((y1-f[3*i+1])/R),z=f[3*i+2],q=z>.05?1:.45;if(z<=top[k])continue
+        top[k]=z;for(let j=0;j<3;j++)im.data[4*k+j]=c[3*i+j]*q+(z>.05?40:0);im.data[4*k+3]=255}
+      g.putImageData(im,0,0);cloud.top={i:i2,x0:x1-h*R,x1,y0:y1-w*R,y1}
+      if(!cam3.set)home3()}
+    cloud.id=C.id;draw()
+  }catch(e){}
+  cloud.busy=false
+}
+function home3(){const b=cloud.b;if(b){cam3.at=[(b.x0+b.x1)/2,(b.y0+b.y1)/2,.3];cam3.d=Math.max(2,1.15*Math.hypot(b.x1-b.x0,b.y1-b.y0))}cam3.a=-2.4;cam3.e=.75}
+let gl,prog,buf={}
+function start3(){
+  gl=$("cloud").getContext("webgl",{antialias:true});if(!gl){$("cloudhelp").textContent="This browser cannot draw 3D (WebGL is off).";return}
+  const sh=(t,x)=>{const o=gl.createShader(t);gl.shaderSource(o,x);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));gl.attachShader(prog,o)}
+  prog=gl.createProgram()
+  sh(gl.VERTEX_SHADER,"attribute vec3 p,c;uniform mat4 m;uniform float s;varying vec3 v;void main(){gl_Position=m*vec4(p,1.);gl_PointSize=clamp(s/gl_Position.w,1.5,40.);v=c;}")
+  sh(gl.FRAGMENT_SHADER,"precision mediump float;varying vec3 v;void main(){gl_FragColor=vec4(v,1.);}")
+  gl.linkProgram(prog);gl.useProgram(prog);gl.enable(gl.DEPTH_TEST);gl.clearColor(.063,.078,.082,1)
+  for(const k of ["p","c","lp","lc"])buf[k]=gl.createBuffer()
+}
+function put3(a,b,type,norm){gl.bindBuffer(gl.ARRAY_BUFFER,b);const l=gl.getAttribLocation(prog,a);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,type,norm,0,0)}
+function draw3(){
+  if($("cloud").hidden)return
+  if(!gl)start3();if(!gl)return
+  const cv=$("cloud"),r=devicePixelRatio||1,W=Math.round(cv.clientWidth*r),H=Math.round(cv.clientHeight*r);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+  gl.viewport(0,0,W,H);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+  const {a,e,d,at}=cam3,ce=Math.cos(e),z=[-Math.cos(a)*ce,-Math.sin(a)*ce,-Math.sin(e)] // into the picture
+  const X=[-Math.sin(a),Math.cos(a),0],Y=[X[1]*z[2]-X[2]*z[1],X[2]*z[0]-X[0]*z[2],X[0]*z[1]-X[1]*z[0]],eye=at.map((v,i)=>v-z[i]*d)
+  const f=1.5,n=.05,F=60,dot=(u,v)=>u[0]*v[0]+u[1]*v[1]+u[2]*v[2],k=(F+n)/(F-n),q=-2*F*n/(F-n),M=new Float32Array(16)
+  for(let i=0;i<3;i++){M[4*i]=X[i]*f*H/W;M[4*i+1]=Y[i]*f;M[4*i+2]=z[i]*k;M[4*i+3]=z[i]}
+  M[12]=-dot(X,eye)*f*H/W;M[13]=-dot(Y,eye)*f;M[14]=-dot(z,eye)*k+q;M[15]=-dot(z,eye)
+  gl.uniformMatrix4fv(gl.getUniformLocation(prog,"m"),false,M);gl.uniform1f(gl.getUniformLocation(prog,"s"),.03*f*H/2)
+  if(cloud.fresh){gl.bindBuffer(gl.ARRAY_BUFFER,buf.p);gl.bufferData(gl.ARRAY_BUFFER,cloud.p,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,buf.c);gl.bufferData(gl.ARRAY_BUFFER,cloud.c,gl.STATIC_DRAW);cloud.fresh=false}
+  if(cloud.n){put3("p",buf.p,gl.FLOAT,false);put3("c",buf.c,gl.UNSIGNED_BYTE,true);gl.drawArrays(gl.POINTS,0,cloud.n)}
+  // where the robot drove, and the robot
+  const L=[],C=[],line=(p,q,c)=>{L.push(...p,...q);C.push(...c,...c)},P=(st.slam&&st.slam.pose)||[0,0,0],w=(map.path||[])
+  for(let i=1;i<w.length;i++)line([w[i-1][0],w[i-1][1],.02],[w[i][0],w[i][1],.02],[.47,.9,.47])
+  const R=(u,v,h)=>[P[0]+Math.cos(P[2])*u-Math.sin(P[2])*v,P[1]+Math.sin(P[2])*u+Math.cos(P[2])*v,h],b=[[.17,0],[-.12,.13],[-.12,-.13]]
+  for(let i=0;i<3;i++)for(const h of [.02,.12]){line(R(...b[i],h),R(...b[(i+1)%3],h),[1,1,1]);line(R(...b[i],.02),R(...b[i],.12),[1,1,1])}
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf.lp);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(L),gl.DYNAMIC_DRAW);put3("p",buf.lp,gl.FLOAT,false)
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf.lc);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(C),gl.DYNAMIC_DRAW);put3("c",buf.lc,gl.FLOAT,false);gl.drawArrays(gl.LINES,0,L.length/3)
+}
+{const c=$("cloud");let g=null
+  c.onpointerdown=e=>{g=[e.clientX,e.clientY,e.button||e.shiftKey];c.setPointerCapture(e.pointerId);cam3.set=true}
+  c.onpointermove=e=>{if(!g)return;const u=e.clientX-g[0],v=e.clientY-g[1];g[0]=e.clientX;g[1]=e.clientY
+    if(g[2]){const k=cam3.d/c.clientHeight*1.3,s=Math.sin(cam3.a),o=Math.cos(cam3.a);cam3.at[0]+=(s*u-o*v)*k;cam3.at[1]+=(-o*u-s*v)*k}
+    else{cam3.a-=u*.008;cam3.e=Math.max(.05,Math.min(1.55,cam3.e+v*.008))}draw3()}
+  c.onpointerup=c.onpointercancel=()=>g=null;c.oncontextmenu=e=>e.preventDefault()
+  c.addEventListener("wheel",e=>{e.preventDefault();cam3.set=true;cam3.d=Math.max(.4,Math.min(30,cam3.d*Math.exp(e.deltaY*.0012)));draw3()},{passive:false})
+  c.ondblclick=()=>{cam3.set=false;home3();draw3()}}
+document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{const v=b.dataset.view;document.querySelectorAll("[data-view]").forEach(o=>o.classList.toggle("on",o===b));$("map").hidden=v!=="map";$("cloud").hidden=$("cloudhelp").hidden=v!=="cloud";b.blur();draw();draw3()})
+// ----- lens: chessboard on this screen, beeps because you cannot see the screen while it faces the robot
+let audio,shots=0,boardOn=false
+function beep(n){if(!audio)return;for(let i=0;i<n;i++){const o=audio.createOscillator(),t=audio.currentTime+i*.22;o.frequency.value=n>1?1100:800;o.connect(audio.destination);o.start(t);o.stop(t+.13)}}
+function paint(){const c=$("board").querySelector("canvas"),r=devicePixelRatio||1,q=Math.floor(Math.min(innerWidth*r/11.2,(innerHeight-110)*r/8))
+  c.width=q*10;c.height=q*7;c.style.width=q*10/r+"px";const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.fillStyle="#000"
+  for(let y=0;y<7;y++)for(let x=0;x<10;x++)if((x+y)%2===0)g.fillRect(x*q,y*q,q,q)}
+$("lensgo").onclick=async()=>{audio=audio||new AudioContext();audio.resume();shots=0;$("board").hidden=false;$("boardend").textContent="Cancel";$("boardtext").textContent=""
+  try{await document.documentElement.requestFullscreen()}catch(e){}
+  paint();send({type:"lens",on:true});setTimeout(()=>boardOn=true,400)}
+$("boardend").onclick=()=>{boardOn=false;send({type:"lens",on:false});$("board").hidden=true;if(document.fullscreenElement)document.exitFullscreen()}
+addEventListener("resize",()=>{if(!$("board").hidden)paint()})
+const spd=()=>{$("spd").textContent=`${(+$("speed").value).toFixed(2)} m/s`};$("speed").oninput=spd;$("speed").onchange=e=>e.target.blur();spd()
+
+document.addEventListener("keydown",e=>{
+  if(e.target.type==="number")return
+  if(e.code==="Space"){e.preventDefault();stop();return}
+  if(e.ctrlKey||e.metaKey||e.altKey)return
+  const k=e.key.toLowerCase();if(mine&&(DRIVE[k]||ARMKEY[k])){keys.add(k);e.preventDefault()}})
+document.addEventListener("keyup",e=>{if(e.code==="Space")e.preventDefault();keys.delete(e.key.toLowerCase())})
+addEventListener("blur",()=>keys.clear())
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()})
+document.querySelectorAll("#pad button").forEach(b=>{
+  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);if(mine)keys.add(b.dataset.k)}
+  b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys.delete(b.dataset.k)
+  b.oncontextmenu=e=>e.preventDefault()})
+setInterval(()=>{ // sent all the time while enabled: silence stops the robot
+  if(!mine)return
+  const v=+$("speed").value,c=[0,0,0]
+  for(const k of keys){
+    if(DRIVE[k])DRIVE[k].forEach((d,i)=>c[i]+=d)
+    if(ARMKEY[k]){const [j,d]=ARMKEY[k],b=bars[j].input
+      target[j]=Math.max(+b.min,Math.min(100,target[j]+d*1.6));send({type:"arm",joint:j,value:target[j]})}}
+  send({type:"drive",x:c[0]*v,y:c[1]*v,theta:c[2]*v*300})
+},66)
+
+function draw(){
+  draw3();if($("map").hidden)return
+  const cv=$("map"),r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight
+  if(cv.width!==Math.round(W*r)||cv.height!==Math.round(H*r)){cv.width=W*r;cv.height=H*r}
+  const g=cv.getContext("2d");g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,W,H)
+  const pose=(st.slam&&st.slam.pose)||[0,0,0],objs=(st.slam&&st.slam.objects)||[]
+  // fit the middle 96% of points, so a few stray ones do not shrink the view
+  const q=(a,f)=>a.length?a[Math.floor((a.length-1)*f)]:0
+  const xs=map.points.map(p=>p[0]).sort((a,b)=>a-b),ys=map.points.map(p=>p[1]).sort((a,b)=>a-b)
+  if(cloud.b){const b=cloud.b;xs.length=ys.length=0;xs.push(b.x0,b.x1);ys.push(b.y0,b.y1)}
+  const near=[pose,...(map.path||[]),...objs.map(o=>[o.x,o.y])],G=gridImg
+  if(G)near.push([G.x,G.y],[G.x-G.h,G.y-G.w])
+  const q2=cloud.b?[0,1]:[.02,.98]
+  const x0=Math.min(q(xs,q2[0]),...near.map(p=>p[0]))-.4,x1=Math.max((cloud.b?xs[1]:q(xs,q2[1])),...near.map(p=>p[0]))+.4
+  const y0=Math.min(q(ys,q2[0]),...near.map(p=>p[1]))-.4,y1=Math.max((cloud.b?ys[1]:q(ys,q2[1])),...near.map(p=>p[1]))+.4
+  const s=Math.min(H/(x1-x0),W/(y1-y0),220)
+  const X=p=>W/2-(p[1]-(y0+y1)/2)*s,Y=p=>H/2-(p[0]-(x0+x1)/2)*s
+  view={W,H,s,cx:(x0+x1)/2,cy:(y0+y1)/2}
+  if(G){g.imageSmoothingEnabled=false;g.drawImage(G.i,X([0,G.y]),Y([G.x,0]),G.w*s,G.h*s)}
+  g.strokeStyle="#222a2d";g.lineWidth=1;g.beginPath()
+  for(let i=Math.floor(x0)-5;i<x1+6;i++){g.moveTo(0,Y([i,0]));g.lineTo(W,Y([i,0]))}
+  for(let i=Math.floor(y0)-5;i<y1+6;i++){g.moveTo(X([0,i]),0);g.lineTo(X([0,i]),H)}
+  g.stroke()
+  if(cloud.top){const t=cloud.top;g.imageSmoothingEnabled=true;g.drawImage(t.i,X([0,t.y1]),Y([t.x1,0]),(t.y1-t.y0)*s,(t.x1-t.x0)*s)}
+  else{g.fillStyle="#5f8f98";for(const p of map.points)g.fillRect(X(p)-1,Y(p)-1,2,2)}
+  g.strokeStyle="#78e678";g.lineWidth=2;g.beginPath();(map.path||[]).forEach((p,i)=>i?g.lineTo(X(p),Y(p)):g.moveTo(X(p),Y(p)));g.lineTo(X(pose),Y(pose));g.stroke()
+  const A=st.auto||{}
+  if(A.path&&A.path.length){g.strokeStyle="#ffb03a";g.setLineDash([5,5]);g.beginPath();A.path.forEach((p,i)=>i?g.lineTo(X(p),Y(p)):g.moveTo(X(p),Y(p)));g.stroke();g.setLineDash([])}
+  if(A.goal){g.strokeStyle="#ffb03a";g.beginPath();g.arc(X(A.goal),Y(A.goal),8,0,7);g.stroke()}
+  g.font="13px system-ui";g.fillStyle="#ffb03a"
+  for(const o of objs){const p=[o.x,o.y];g.globalAlpha=o.age>5?.5:1;g.beginPath();g.arc(X(p),Y(p),5,0,7);g.fill();g.fillText(o.label,X(p)+9,Y(p)+4)}
+  g.globalAlpha=1
+  g.save();g.translate(X(pose),Y(pose));g.rotate(-pose[2]);g.fillStyle="#fff";g.beginPath();g.moveTo(0,-11);g.lineTo(8,8);g.lineTo(-8,8);g.fill();g.restore()
+  g.fillStyle="#9aa7a8";g.fillText("Grid: 1 m",10,H-10)
+}
+// Video: read the stream here instead of in an <img>, which would keep showing its last picture if the stream broke.
+const video={front:{n:0,t:0},wrist:{n:0,t:0}}
+async function play(cam){
+  const img=$(cam).querySelector("img"),v=video[cam],dec=new TextDecoder("latin1");let old
+  for(;;){
+    const ctl=new AbortController();let timer;const alive=()=>{clearTimeout(timer);timer=setTimeout(()=>ctl.abort(),2500)}
+    try{
+      alive()
+      const res=await fetch(`/video/${cam}`,{signal:ctl.signal,cache:"no-store"})
+      if(!res.ok)throw new Error(res.status)
+      const rd=res.body.getReader();let buf=new Uint8Array(0)
+      for(;;){
+        const {done,value}=await rd.read();if(done)break
+        const b=new Uint8Array(buf.length+value.length);b.set(buf);b.set(value,buf.length);buf=b
+        let pic=null
+        for(;;){ // take every complete picture out of the buffer, show only the newest
+          const m=/Content-Length: (\d+)\r\n\r\n/.exec(dec.decode(buf.subarray(0,200)));if(!m)break
+          const a=m.index+m[0].length,e=a+ +m[1];if(buf.length<e)break
+          pic=buf.slice(a,e);buf=buf.slice(e)}
+        if(pic){alive();const url=URL.createObjectURL(new Blob([pic],{type:"image/jpeg"}));const next=new Image();next.src=url
+          try{await next.decode()}catch(e){URL.revokeObjectURL(url);continue} // damaged picture: keep the last good one
+          img.src=url;await img.decode().catch(()=>{});if(old)URL.revokeObjectURL(old);old=url;v.n++;v.t=performance.now()}
+      }
+    }catch(e){}
+    clearTimeout(timer);ctl.abort();await new Promise(r=>setTimeout(r,500))
+  }
+}
+setInterval(()=>{for(const c in video){const o=$(c).querySelector("span"),old=performance.now()-video[c].t>1500
+  o.style.display=video[c].n&&!old?"none":"";o.textContent=video[c].n?"Picture stopped, reconnecting…":"No picture"}},300)
+addEventListener("resize",draw);connect();play("front");play("wrist")
+</script>
+</body>
+</html>

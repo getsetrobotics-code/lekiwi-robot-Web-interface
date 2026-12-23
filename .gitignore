@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+lekiwi_control/da3/
+lekiwi_control/weights/
+lekiwi_control/calibration_shots.npz
+lekiwi_isaac/ros2_ws/build/
+lekiwi_isaac/ros2_ws/install/
+lekiwi_isaac/ros2_ws/log/
+lekiwi_isaac/data/**/*.npz
+lekiwi_control/maps/
+lekiwi_control/samples/

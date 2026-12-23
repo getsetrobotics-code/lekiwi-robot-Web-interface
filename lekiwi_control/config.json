@@ -1,0 +1,15 @@
+{
+  "robot_ip": "ROBOT_IP",
+  "port_cmd": 5555,
+  "port_obs": 5556,
+  "web_port": 8000,
+  "ros_port": 5565,
+  "limits": {"xy": 0.3, "theta": 90, "arm_units_per_s": 40, "arm_max_lead": 25},
+  "yolo": {"weights": "weights/yolo26n.pt", "confidence": 0.4, "imgsz": 640},
+  "front_camera": {
+    "_help": "Position on the robot in metres from its centre. pitch_deg is positive when the camera looks down.",
+    "forward_m": 0.12, "left_m": 0.0, "height_m": 0.07,
+    "pitch_deg": -7.5, "yaw_deg": 0.0, "roll_deg": 0.0,
+    "assumed_hfov_deg": 70.0
+  }
+}
