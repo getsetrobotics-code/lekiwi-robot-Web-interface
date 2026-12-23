@@ -39,7 +39,12 @@ class Recorder(Worker):
                 self.save()
             self.take = {"t0": time.monotonic(), "rows": []} if e == "begin" else None
         if active and self.take is not None:
-            self.add(frames)
+            now = time.monotonic()
+            if a.waiting:           # leave the pause out of the recording
+                self.take["t0"] += now - self.take.get("last", now)
+            else:
+                self.add(frames)
+            self.take["last"] = now
         elif not active:
             self.take = None
             if self.run_dir:

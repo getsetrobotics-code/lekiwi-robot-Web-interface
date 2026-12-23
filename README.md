@@ -3,6 +3,10 @@
 Software for a real [LeKiwi](https://github.com/SIGRobotics-UIUC/LeKiwi): a three-wheeled omnidirectional base with an SO-101-type arm and two USB cameras.
 A Jetson Orin on the robot runs the motors and cameras. A laptop does the rest: a control page in the browser, object detection, mapping, self-driving, ROS 2, and a copy of the robot in Isaac Sim that follows the real one live.
 
+![The real robot picks up a cube, drives a little and puts it down](media/real_pick_and_place.gif)
+
+*The real robot picks up a cube by itself, drives 10 cm and puts it down. Left: base camera, with the room blurred. Right: wrist camera. Twice the real speed.*
+
 ![3D map of the real room](media/real_3d_map.gif)
 
 *3D map of a real room, built from the robot's single base camera, 7 cm above the floor.*
@@ -17,11 +21,11 @@ A Jetson Orin on the robot runs the motors and cameras. A laptop does the rest: 
 | Automatic camera calibration | a cube on the floor and one full turn | real robot |
 | Position and map | own planar VSLAM: ORB landmarks, wheel odometry, bundle adjustment, loop closing | real robot, accuracy measured in simulation |
 | Coloured 3D map | Depth Anything 3 Metric Large, corrected with the floor, fused into one surface (TSDF) | real robot |
-| Follow a person | YOLO, stays about 1 m away | real robot; backing away when you come close only in simulation |
+| Follow a person | YOLO, stays about 1 m away | real robot, including backing away when you come close |
 | Click the map to drive there | A\*, Dijkstra, Theta\* or RRT\*, with route following or DWA | simulation |
 | Explore the room | drives to the open edges of the map | simulation |
-| Pick up a cube | finds it by colour, uses arm poses you teach it | real robot, gripped and lifted once |
-| Collect training samples | 3 rounds of pick up, drive 10 cm, put down; saved as a [LeRobot](https://github.com/huggingface/lerobot) dataset | simulation |
+| Pick up a cube | finds it by colour, uses arm poses you teach it | real robot |
+| Collect training samples | 3 rounds of pick up, drive 10 cm, put down; saved as a [LeRobot](https://github.com/huggingface/lerobot) dataset | real robot, 3 of 3 rounds |
 | ROS 2 (Humble) | state, cameras, map and 3D map out; driving and arm commands in | data out on the real robot, commands in simulation |
 | Isaac Sim 5.1 twin | copies the real robot's pose, arm and 3D map | real robot |
 
@@ -29,10 +33,16 @@ A Jetson Orin on the robot runs the motors and cameras. A laptop does the rest: 
 
 **Real robot**
 
+![Following a person](media/real_follow_person.gif)
+
+*Follow person: it backs away at 0.7 m, then keeps about 1 m.*
+
 | Control page | Isaac Sim twin with the 3D map |
 |---|---|
 | ![Control page](media/page_real_robot.jpg) | ![Isaac Sim twin](media/isaac_twin_3d_map.jpg) |
 
+- [real_pick_and_place.mp4](media/real_pick_and_place.mp4): one whole round of pick up, drive and put down (2x speed)
+- [real_follow_person.mp4](media/real_follow_person.mp4): following a person for 5 seconds
 - [real_3d_map.mp4](media/real_3d_map.mp4): the 3D map from all sides
 - [real_camera_turn.mp4](media/real_camera_turn.mp4): what the base camera sees during the calibration turn (sped up)
 - [isaac_twin_obstacles.jpg](media/isaac_twin_obstacles.jpg): the twin with the earlier, simple obstacle map

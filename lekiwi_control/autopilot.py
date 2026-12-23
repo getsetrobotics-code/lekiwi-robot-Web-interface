@@ -72,6 +72,7 @@ class Autopilot:
         self.mode, self.text, self.path, self.goal = None, "", None, None
         self.arm_target = None    # joint targets to apply, consumed by the caller
         self.taught = {}
+        self.waiting = False      # someone is close: nothing moves and nothing is recorded
         self.events = []          # for the sample recorder: begin, keep, drop
         self.route, self.drive, self.route_info, self.gap = "astar", "path", "", None
 
@@ -371,7 +372,8 @@ class Autopilot:
         T, open_g, s = self.taught, self.taught["grasp"]["gripper"], self.stage
         if w.t - w.people_t < 1 and any(d < PRIVATE for _, d in w.people):
             self.near_t = w.t
-        if w.t - self.near_t < 2:
+        self.waiting = w.t - self.near_t < 2
+        if self.waiting:
             self.t_stage = w.t          # waiting does not count
             self.text = "Waiting: someone is close to the robot"
             self.arm_target = dict(w.setpoint)       # the arm freezes too
