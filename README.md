@@ -166,6 +166,17 @@ $PY tests/sample_test.py /tmp/lekiwi         # collects a sample dataset
 - ROS 2 build folders.
 - The robot's network address, saved room maps and recorded samples. The room is blurred in the camera pictures and videos.
 
+## Contributors
+
+**Arun M.** ([@dreamerarun](https://github.com/dreamerarun))<br>
+Head of AI Robotics & Developer Relations — GetSetRobotics
+
+- Project lead: chose the features and set the direction, from web control to self-driving and the Isaac Sim twin
+- Robot hardware: motors, cameras and Jetson Orin setup
+- Isaac Sim and ROS 2 base project in `lekiwi_isaac/`
+- Camera calibration, teaching the arm poses, and testing on the real robot
+- Real-robot recordings: pick and place, and following a person
+
 ## Credits
 
 [LeRobot](https://github.com/huggingface/lerobot), [LeKiwi](https://github.com/SIGRobotics-UIUC/LeKiwi) (the robot model in `lekiwi_isaac/assets` was converted from its URDF), [Depth Anything 3](https://github.com/ByteDance-Seed/Depth-Anything-3), Depth Anything 2, [Ultralytics YOLO](https://github.com/ultralytics/ultralytics) (AGPL-3.0). Check their licences before making this repo public.
