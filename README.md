@@ -179,4 +179,4 @@ Head of AI Robotics & Developer Relations — GetSetRobotics
 
 ## Credits
 
-[LeRobot](https://github.com/huggingface/lerobot), [LeKiwi](https://github.com/SIGRobotics-UIUC/LeKiwi) (the robot model in `lekiwi_isaac/assets` was converted from its URDF), [Depth Anything 3](https://github.com/ByteDance-Seed/Depth-Anything-3), Depth Anything 2, [Ultralytics YOLO](https://github.com/ultralytics/ultralytics) (AGPL-3.0). Check their licences before making this repo public.
+[LeRobot](https://github.com/huggingface/lerobot), [LeKiwi](https://github.com/SIGRobotics-UIUC/LeKiwi) (the robot model in `lekiwi_isaac/assets` was converted from its URDF), [Depth Anything 3](https://github.com/ByteDance-Seed/Depth-Anything-3), Depth Anything 2, [Ultralytics YOLO](https://github.com/ultralytics/ultralytics) (AGPL-3.0).
