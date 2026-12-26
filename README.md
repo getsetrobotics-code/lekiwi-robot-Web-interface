@@ -177,6 +177,20 @@ Head of AI Robotics & Developer Relations — GetSetRobotics
 - Camera calibration, teaching the arm poses, and testing on the real robot
 - Real-robot recordings: pick and place, and following a person
 
+## License
+
+Copyright (C) 2026 GetSetRobotics
+
+This project is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0), because the control page uses Ultralytics YOLO, which has the same license. You may use, change and share it, including commercially. If you share it, or let others use a changed version over a network, you must offer them its source code under the same license.
+
+These parts are under the [Apache License 2.0](LICENSES/Apache-2.0.txt) instead:
+
+- `lekiwi_isaac/ros2_ws/src/`: the ROS 2 packages
+- `lekiwi_isaac/assets/lekiwi/`: the robot model, converted to USD from the LeKiwi project's URDF
+- `orin/lerobot_lekiwi.patch`: changes to LeRobot
+
+The AI models that `setup.sh` downloads are not part of this repo and keep their own licenses.
+
 ## Credits
 
 [LeRobot](https://github.com/huggingface/lerobot), [LeKiwi](https://github.com/SIGRobotics-UIUC/LeKiwi) (the robot model in `lekiwi_isaac/assets` was converted from its URDF), [Depth Anything 3](https://github.com/ByteDance-Seed/Depth-Anything-3), Depth Anything 2, [Ultralytics YOLO](https://github.com/ultralytics/ultralytics) (AGPL-3.0).
